@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#05090f}
+#p,#m{position:absolute;inset:0;width:100%;height:100%;border:0}
+#m{display:flex;align-items:center;justify-content:center;background:#05090f;color:#19e3ff;font:40px sans-serif}
+</style>
+</head>
+<body>
+<div id="p"></div>
+<div id="m">Chargement…</div>
+<script>
+let player, ready = false, want = null, loaded = null;
+const msg = document.getElementById('m');
+
+function onYouTubeIframeAPIReady() {
+  player = new YT.Player('p', {
+    width: '100%', height: '100%',
+    playerVars: {autoplay: 1, controls: 0, disablekb: 1, rel: 0, iv_load_policy: 3, origin: location.origin},
+    events: {
+      onReady: () => { ready = true; apply(); },
+      onError: e => { msg.textContent = 'Vidéo impossible à lire (erreur ' + e.data + ')'; msg.style.display = 'flex'; }
+    }
+  });
+}
+
+function apply() {
+  if (!ready || !want) return;
+  player.setVolume(want.volume);
+  if (want.id !== loaded) {
+    loaded = want.id;
+    msg.style.display = 'none';
+    player.loadVideoById(want.id, want.time);
+    return;
+  }
+  const state = player.getPlayerState();
+  if (state === 0 && player.getDuration() - want.time > 3) { player.seekTo(want.time, true); player.playVideo(); return; }
+  if (want.paused) { if (state === 1) player.pauseVideo(); return; }
+  if (state === 2 || state === 5 || state === -1) player.playVideo();
+  const live = player.getVideoData && player.getVideoData().isLive;
+  if (state === 1 && !live && Math.abs(player.getCurrentTime() - want.time) > 3) player.seekTo(want.time, true);
+}
+
+addEventListener('message', e => {
+  let d = e.data;
+  if (typeof d === 'string') { try { d = JSON.parse(d); } catch { return; } }
+  if (d && d.tv === true) { want = d; apply(); }
+});
+</script>
+<script src="https://www.youtube.com/iframe_api"></script>
+</body>
+</html>
